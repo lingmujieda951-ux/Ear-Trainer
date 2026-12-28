@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>みみナビ — いまの自分に、ちょうどいい耳トレ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: '#0f2942',
+            slateText: '#334e68',
+            tealAccent: '#0d9488',
+            tealDark: '#0f766e',
+            tealSoft: '#f0fdfa',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f4f6f8;
+      color: #0f2942;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card-surface {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(15, 41, 66, 0.04);
+    }
+    .btn-primary {
+      background-color: #0d9488;
+      color: #ffffff;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover {
+      background-color: #0f766e;
+    }
+    .btn-primary:active {
+      transform: scale(0.99);
+    }
+    .pulse-ring {
+      animation: pulseRing 1.4s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.96); opacity: 0.7; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 画面上部ヘッダー -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <button id="brandHomeBtn" type="button" class="text-left group focus:outline-none">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-teal-600 text-white font-bold text-sm" aria-hidden="true">耳</span>
+          <span class="text-xl font-bold tracking-tight text-navy group-hover:text-teal-700 transition-colors">みみナビ</span>
+        </div>
+        <p class="text-xs text-slate-600 mt-0.5">いまの自分に、ちょうどいい耳トレ</p>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <button id="navHomeBtn" type="button" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors">
+          ホーム
+        </button>
+        <button id="openSettingsBtn" type="button" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors" aria-label="音量・データ設定">
+          設定・音量
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ領域 -->
+  <main id="appRoot" class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 space-y-6">
+    <!-- JSで動的に描画 -->
+  </main>
+
+  <!-- フッター（保存ポリシー明記・未実装リンクなし） -->
+  <footer class="border-t border-slate-200 bg-white mt-12">
+    <div class="max-w-3xl mx-auto px-4 py-4 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <span>データはこのブラウザにのみ保存されます（サーバー送信・アカウント・マイク録音なし）。</span>
+      <span class="text-slate-500">難易度ルールは仮設定であり科学的保証を示すものではありません。</span>
+    </div>
+  </footer>
+
+  <!-- 音量・履歴リセット設定モーダル -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <h2 id="settingsTitle" class="text-lg font-bold text-navy">設定・音量・データ管理</h2>
+        <button id="closeSettingsBtn" type="button" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-sm">
+          <label for="volumeSlider" class="font-medium text-navy">再生音量（安全上限あり）</label>
+          <span id="volumeLabel" class="font-semibold text-teal-700">60%</span>
+        </div>
+        <input id="volumeSlider" type="range" min="5" max="100" step="5" value="60" class="w-full accent-teal-600 cursor-pointer" />
+        <p class="text-xs text-slate-500">耳への負担を抑えるため、内部ゲインは穏やかに制限されています。</p>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200 space-y-2.5">
+        <h3 class="text-sm font-semibold text-navy">履歴リセット</h3>
+        <p class="text-xs text-slate-600">端末内の練習履歴・診断結果・難易度判定をすべて消去します。</p>
+        <div id="resetConfirmBox" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
+          <p class="text-xs font-medium text-amber-900">本当にすべての学習履歴をリセットしますか？この操作は元に戻せません。</p>
+          <div class="flex gap-2">
+            <button id="confirmResetBtn" type="button" class="px-3.5 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">
+              リセットを実行
+            </button>
+            <button id="cancelResetBtn" type="button" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-medium hover:bg-slate-50">
+              キャンセル
+            </button>
+          </div>
+        </div>
+        <button id="requestResetBtn" type="button" class="px-4 py-2.5 rounded-xl border border-rose-300 text-rose-700 text-sm font-medium hover:bg-rose-50 transition-colors">
+          学習履歴をリセット
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知トースト（alert代替） -->
+  <div id="toastBanner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-navy text-white text-sm shadow-lg" role="status" aria-live="polite"></div>
+
+  <script>
+    /**
+     * みみナビ — アプリケーション本体
+     * 状態管理、Web Audio API合成、難易度ルール、学習ループを単一ファイルで実装
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'miminavi_state_v1';
+
+      // カテゴリ定義と段階（ステージ）定義
+      const CATEGORIES = {
+        functional: {
+          id: 'functional',
+          name: '機能聴音',
+          shortDesc: '調性感のあとに移動ドを回答',
+          stages: [
+            { level: 0, label: '入門（ド・ミ・ソ）', options: ['do', 'mi', 'sol'] },
+            { level: 1, label: '初級（＋レ・ラ）', options: ['do', 're', 'mi', 'sol', 'la'] },
+            { level: 2, label: '中級（全7音）', options: ['do', 're', 'mi', 'fa', 'sol', 'la', 'si'] },
+          ],
+        },
+        interval: {
+          id: 'interval',
+          name: '音程',
+          shortDesc: '2音の音程を識別',
+          stages: [
+            { level: 0, label: '入門（長3度・完全5度 上行）', types: ['M3_up', 'P5_up'] },
+            { level: 1, label: '初級（＋完全4度・長2度・短3度）', types: ['M2_up', 'm3_up', 'P4_up', 'M3_up', 'P5_up'] },
+            { level: 2, label: '中級（＋下行音程）', types: ['M2_up', 'm3_up', 'M3_up', 'P4_up', 'P5_up', 'M2_down', 'm3_down', 'M3_down', 'P4_down', 'P5_down'] },
+          ],
+        },
+        chord: {
+          id: 'chord',
+          name: '和音',
+          shortDesc: '三和音の響きを識別',
+          stages: [
+            { level: 0, label: '入門（長三和音・短三和音）', types: ['major', 'minor'] },
+            { level: 1, label: '中級（＋第1転回形・第2転回形）', types: ['major', 'minor', 'major_inv1', 'minor_inv1', 'major_inv2', 'minor_inv2'] },
+          ],
+        },
+      };
+
+      const SOLFEGE_LABELS = {
+        do: 'ド',
+        re: 'レ',
+        mi: 'ミ',
+        fa: 'ファ',
+        sol: 'ソ',
+        la: 'ラ',
+        si: 'シ',
+      };
+
+      const SOLFEGE_SEMITONES = {
+        do: 0,
+        re: 2,
+        mi: 4,
+        fa: 5,
+        sol: 7,
+        la: 9,
+        si: 11,
+      };
+
+      const INTERVAL_META = {
+        M2_up: { degree: '長2度（上行）', realHint: '全音1つ分上がる', semitones: 2, dir: 'up' },
+        m3_up: { degree: '短3度（上行）', realHint: '半音3つ分上がる', semitones: 3, dir: 'up' },
+        M3_up: { degree: '長3度（上行）', realHint: '半音4つ分上がる', semitones: 4, dir: 'up' },
+        P4_up: { degree: '完全4度（上行）', realHint: '半音5つ分上がる', semitones: 5, dir: 'up' },
+        P5_up: { degree: '完全5度（上行）', realHint: '半音7つ分上がる', semitones: 7, dir: 'up' },
+        M2_down: { degree: '長2度（下行）', realHint: '全音1つ分下がる', semitones: -2, dir: 'down' },
+        m3_down: { degree: '短3度（下行）', realHint: '半音3つ分下がる', semitones: -3, dir: 'down' },
+        M3_down: { degree: '長3度（下行）', realHint: '半音4つ分下がる', semitones: -4, dir: 'down' },
+        P4_down: { degree: '完全4度（下行）', realHint: '半音5つ分下がる', semitones: -5, dir: 'down' },
+        P5_down: { degree: '完全5度（下行）', realHint: '半音7つ分下がる', semitones: -7, dir: 'down' },
+      };
+
+      const CHORD_META = {
+        major: { name: '長三和音', noteLabel: '基本形（根音・長3度・完全5度）', intervals: [0, 4, 7] },
+        minor: { name: '短三和音', noteLabel: '基本形（根音・短3度・完全5度）', intervals: [0, 3, 7] },
+        major_inv1: { name: '長三和音（第1転回形）', noteLabel: '第3音が最低音', intervals: [4, 7, 12] },
+        minor_inv1: { name: '短三和音（第1転回形）', noteLabel: '第3音が最低音', intervals: [3, 7, 12] },
+        major_inv2: { name: '長三和音（第2転回形）', noteLabel: '第5音が最低音', intervals: [7, 12, 16] },
+        minor_inv2: { name: '短三和音（第2転回形）', noteLabel: '第5音が最低音', intervals: [7, 12, 15] },
+      };
+
+      const NOTE_NAMES_JP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function midiToRealName(midi) {
+        const oct = Math.floor(midi / 12) - 1;
+        return NOTE_NAMES_JP[((midi % 12) + 12) % 12] + oct;
+      }
+
+      // 初期状態
+      function createDefaultState() {
+        return {
+          volume: 60, // 0-100（安全上限あり）
+          diagnosticCompleted: false,
+          diagnosticSkipped: false,
+          stageByCategory: {
+            functional: 0,
+            interval: 0,
+            chord: 0,
+          },
+          // 各レコード: { category, stage, answerKey, isCorrectFirst, playCount, hintUsed, timestamp, isDiagnostic }
+          history: [],
+          // 誤答復習キュー（カテゴリ・問題キー）
+          reviewQueue: [],
+          sessionCount: 0,
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = createDefaultState();
+          return {
+            ...def,
+            ...parsed,
+            stageByCategory: { ...def.stageByCategory, ...(parsed.stageByCategory || {}) },
+            history: Array.isArray(parsed.history) ? parsed.history : [],
+            reviewQueue: Array.isArray(parsed.reviewQueue) ? parsed.reviewQueue : [],
+          };
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast('履歴の保存に失敗しました（ストレージ容量を確認してください）');
+        }
+      }
+
+      let state = loadState();
+
+      // セッション（画面遷移・出題）状態
+      const runtime = {
+        view: 'home', // 'home' | 'session' | 'result'
+        sessionMode: 'practice', // 'diagnostic' | 'practice'
+        sessionCategory: 'functional',
+        sessionStage: 0,
+        sessionReason: '',
+        questions: [],
+        currentIndex: 0,
+        records: [], // 今セッションの記録
+        // 現在の問題状態
+        firstAnswered: false,
+        userAnswerKey: null,
+        isCorrect: null,
+        playCount: 0,
+        hintUsed: false,
+        showHint: false,
+        // 再生制御
+        isPlaying: false,
+        playingLabel: '',
+        playbackTimer: null,
+        activeNodes: [],
+        audioCtx: null,
+        masterGain: null,
+        lastQuestionSignatures: [],
+      };
+
+      // Web Audio API エンジン
+      function ensureAudioContext() {
+        if (!runtime.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) {
+            showToast('このブラウザはWeb Audio APIに対応していません');
+            return null;
+          }
+          runtime.audioCtx = new AudioCtx();
+          runtime.masterGain = runtime.audioCtx.createGain();
+          runtime.masterGain.connect(runtime.audioCtx.destination);
+        }
+        if (runtime.audioCtx.state === 'suspended') {
+          runtime.audioCtx.resume().catch(() => {});
+        }
+        const safeVol = (Math.max(0, Math.min(100, state.volume)) / 100) * 0.28;
+        runtime.masterGain.gain.setTargetAtTime(safeVol, runtime.audioCtx.currentTime, 0.02);
+        return runtime.audioCtx;
+      }
+
+      function stopAudio() {
+        if (runtime.playbackTimer) {
+          clearTimeout(runtime.playbackTimer);
+          runtime.playbackTimer = null;
+        }
+        const ctx = runtime.audioCtx;
+        const now = ctx ? ctx.currentTime : 0;
+        runtime.activeNodes.forEach(({ osc, gain }) => {
+          try {
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+            osc.stop(now + 0.05);
+          } catch (_) {}
+        });
+        runtime.activeNodes = [];
+        runtime.isPlaying = false;
+        runtime.playingLabel = '';
+        updateAudioStatusUI();
+      }
+
+      function scheduleTone(ctx, midi, startOffsetSec, durationSec, peakGain = 0.35, waveType = 'sine') {
+        const now = ctx.currentTime + startOffsetSec;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = waveType;
+        osc.frequency.setValueAtTime(midiToFreq(midi), now);
+
+        // ノイズのない穏やかなエンベロープ
+        const attack = Math.min(0.035, durationSec * 0.2);
+        const release = Math.min(0.12, durationSec * 0.35);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peakGain, now + attack);
+        gain.gain.setValueAtTime(peakGain, Math.max(now + attack, now + durationSec - release));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+        osc.connect(gain);
+        gain.connect(runtime.masterGain);
+
+        osc.start(now);
+        osc.stop(now + durationSec + 0.02);
+
+        runtime.activeNodes.push({ osc, gain });
+      }
+
+      function playQuestionAudio(question, label = '出題音を再生中...') {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        stopAudio();
+
+        runtime.isPlaying = true;
+        runtime.playingLabel = label;
+        updateAudioStatusUI();
+
+        let totalSec = 1.2;
+
+        if (question.category === 'functional') {
+          // I - IV - V - I で調性感提示後、単音の移動ドを再生
+          const root = question.keyMidi;
+          const cadence = [
+            [root, root + 4, root + 7],
+            [root + 5, root + 9, root + 12],
+            [root + 7, root + 11, root + 14],
+            [root, root + 4, root + 7],
+          ];
+          cadence.forEach((chord, idx) => {
+            const start = idx * 0.42;
+            const dur = idx === 3 ? 0.58 : 0.36;
+            chord.forEach((m) => scheduleTone(ctx, m, start, dur, 0.16, 'triangle'));
+          });
+          const targetMidi = root + SOLFEGE_SEMITONES[question.answerKey];
+          scheduleTone(ctx, targetMidi, 2.05, 0.85, 0.38, 'sine');
+          totalSec = 3.0;
+        } else if (question.category === 'interval') {
+          const meta = INTERVAL_META[question.answerKey];
+          const m1 = question.startMidi;
+          const m2 = m1 + meta.semitones;
+          scheduleTone(ctx, m1, 0.05, 0.65, 0.34, 'sine');
+          scheduleTone(ctx, m2, 0.78, 0.85, 0.36, 'sine');
+          totalSec = 1.75;
+        } else if (question.category === 'chord') {
+          // 和音は同時発音
+          const meta = CHORD_META[question.answerKey];
+          const base = question.baseMidi;
+          meta.intervals.forEach((semi) => {
+            scheduleTone(ctx, base + semi, 0.05, 1.35, 0.22, 'triangle');
+          });
+          totalSec = 1.5;
+        }
+
+        runtime.playbackTimer = setTimeout(() => {
+          runtime.isPlaying = false;
+          runtime.playingLabel = '';
+          updateAudioStatusUI();
+        }, totalSec * 1000);
+      }
+
+      function playSingleNotePreview(midi, label = '比較再生中...') {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        stopAudio();
+        runtime.isPlaying = true;
+        runtime.playingLabel = label;
+        updateAudioStatusUI();
+        scheduleTone(ctx, midi, 0.04, 0.85, 0.35, 'sine');
+        runtime.playbackTimer = setTimeout(() => {
+          runtime.isPlaying = false;
+          runtime.playingLabel = '';
+          updateAudioStatusUI();
+        }, 950);
+      }
+
+      function playAnswerComparison(question, key, label) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        stopAudio();
+        runtime.isPlaying = true;
+        runtime.playingLabel = label;
+        updateAudioStatusUI();
+
+        let totalSec = 1.1;
+        if (question.category === 'functional') {
+          const midi = question.keyMidi + SOLFEGE_SEMITONES[key];
+          scheduleTone(ctx, midi, 0.04, 0.85, 0.36, 'sine');
+          totalSec = 1.0;
+        } else if (question.category === 'interval') {
+          const meta = INTERVAL_META[key];
+          scheduleTone(ctx, question.startMidi, 0.04, 0.5, 0.32, 'sine');
+          scheduleTone(ctx, question.startMidi + meta.semitones, 0.58, 0.7, 0.34, 'sine');
+          totalSec = 1.4;
+        } else if (question.category === 'chord') {
+          const meta = CHORD_META[key];
+          meta.intervals.forEach((semi) => {
+            scheduleTone(ctx, question.baseMidi + semi, 0.04, 1.15, 0.22, 'triangle');
+          });
+          totalSec = 1.3;
+        }
+
+        runtime.playbackTimer = setTimeout(() => {
+          runtime.isPlaying = false;
+          runtime.playingLabel = '';
+          updateAudioStatusUI();
+        }, totalSec * 1000);
+      }
+
+      // 難易度評価ルール（仮設定・説明可能）
+      function evaluateStageHistory(categoryId, stageLevel) {
+        const items = state.history.filter(
+          (h) => !h.isDiagnostic && h.category === categoryId && h.stage === stageLevel
+        );
+        const total = items.length;
+        const correctCount = items.filter((h) => h.isCorrectFirst).length;
+        const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : null;
+
+        const last10 = items.slice(-10);
+        const last5 = items.slice(-5);
+        const c10 = last10.filter((h) => h.isCorrectFirst).length;
+        const c5 = last5.filter((h) => h.isCorrectFirst).length;
+
+        let status = '未測定';
+        let adjustment = 'hold';
+        let reason = '回答データがまだありません。';
+
+        if (total === 0) {
+          status = '未測定';
+          reason = 'この段階での練習履歴がありません。';
+        } else if (total < 5) {
+          status = '暫定';
+          reason = `記録${total}問（暫定）。5問以上で傾向を確認します。`;
+        } else {
+          status = '測定中';
+          if (last10.length >= 10 && c10 >= 8 && last5.length >= 5 && c5 >= 4) {
+            adjustment = 'up';
+            reason = `直近10問中${c10}問正解・直近5問中${c5}問正解のため昇級条件を満たしています。`;
+          } else if (last5.length >= 5 && c5 <= 2) {
+            adjustment = 'down';
+            reason = `直近5問中${c5}問正解のため1段階下げて復習するのがおすすめです。`;
+          } else {
+            adjustment = 'hold';
+            reason = `直近${last5.length}問中${c5}問正解。現在の段階で定着中です。`;
+          }
+        }
+
+        return { total, correctCount, accuracy, c10, c5, last10Count: last10.length, last5Count: last5.length, status, adjustment, reason };
+      }
+
+      function applyDifficultyAdjustment(categoryId) {
+        const currentStage = state.stageByCategory[categoryId] ?? 0;
+        const maxStage = CATEGORIES[categoryId].stages.length - 1;
+        const evalRes = evaluateStageHistory(categoryId, currentStage);
+
+        if (evalRes.adjustment === 'up' && currentStage < maxStage) {
+          state.stageByCategory[categoryId] = currentStage + 1;
+          return { changed: true, direction: 'up', from: currentStage, to: currentStage + 1, reason: evalRes.reason };
+        }
+        if (evalRes.adjustment === 'down' && currentStage > 0) {
+          state.stageByCategory[categoryId] = currentStage - 1;
+          return { changed: true, direction: 'down', from: currentStage, to: currentStage - 1, reason: evalRes.reason };
+        }
+        return { changed: false, direction: 'hold', from: currentStage, to: currentStage, reason: evalRes.reason };
+      }
+
+      // おすすめカテゴリ・理由の選定
+      function computeRecommendation() {
+        const catIds = ['functional', 'interval', 'chord'];
+        const stats = catIds.map((id) => {
+          const allCat = state.history.filter((h) => !h.isDiagnostic && h.category === id);
+          const stage = state.stageByCategory[id] ?? 0;
+          const stageEval = evaluateStageHistory(id, stage);
+          const pendingReview = state.reviewQueue.filter((q) => q.category === id).length;
+          return { id, count: allCat.length, stage, stageEval, pendingReview };
+        });
+
+        const totalPractice = stats.reduce((acc, s) => acc + s.count, 0);
+
+        // 1. 誤答復習が溜まっているカテゴリを優先
+        const reviewCandidate = stats.find((s) => s.pendingReview >= 2);
+        if (reviewCandidate) {
+          return {
+            category: reviewCandidate.id,
+            stage: reviewCandidate.stage,
+            reason: `直近の誤答復習（${reviewCandidate.pendingReview}件）があるため、同じ型で再確認しましょう。`,
+            isDiagnosticPrompt: false,
+          };
+        }
+
+        // 2. 未練習カテゴリがあればバランス良く優先
+        const unpracticed = stats.find((s) => s.count === 0);
+        if (unpracticed && totalPractice > 0) {
+          return {
+            category: unpracticed.id,
+            stage: unpracticed.stage,
+            reason: `${CATEGORIES[unpracticed.id].name}がまだ未練習のため、バランスよく体験しましょう。`,
+            isDiagnosticPrompt: false,
+          };
+        }
+
+        // 3. 正答率が最も低いカテゴリを優先
+        const withAccuracy = stats
+          .filter((s) => s.stageEval.accuracy !== null)
+          .sort((a, b) => a.stageEval.accuracy - b.stageEval.accuracy);
+        if (withAccuracy.length > 0 && withAccuracy[0].stageEval.accuracy < 80) {
+          const target = withAccuracy[0];
+          return {
+            category: target.id,
+            stage: target.stage,
+            reason: `現在の正答率（${target.stageEval.accuracy}%）に合わせて、無理なく定着を狙います。`,
+            isDiagnosticPrompt: false,
+          };
+        }
+
+        // デフォルト: 機能聴音・入門
+        return {
+          category: 'functional',
+          stage: state.stageByCategory.functional ?? 0,
+          reason: totalPractice === 0
+            ? 'まずは調性感をつかみやすい機能聴音（ド・ミ・ソ）から始めましょう。'
+            : '全体の調子が安定しています。機能聴音で移動ドの感覚を磨き続けましょう。',
+          isDiagnosticPrompt: totalPractice === 0 && !state.diagnosticCompleted && !state.diagnosticSkipped,
+        };
+      }
+
+      // 問題生成（連続完全一致を回避）
+      function pickRandom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function generateQuestion(category, stage, preferredKey = null, isDiagnostic = false) {
+        const catDef = CATEGORIES[category];
+        const stageDef = catDef.stages[Math.min(stage, catDef.stages.length - 1)];
+
+        for (let attempt = 0; attempt < 25; attempt++) {
+          let q = null;
+
+          if (category === 'functional') {
+            const options = stageDef.options;
+            const answerKey = preferredKey && options.includes(preferredKey) ? preferredKey : pickRandom(options);
+            // 調を変えて丸暗記を防止（入門は音域を短めに）
+            const keys = stage === 0 ? [60, 62, 64, 65, 67] : [57, 59, 60, 62, 64, 65, 67, 69];
+            const keyMidi = pickRandom(keys);
+            q = {
+              id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              category,
+              stage,
+              isDiagnostic,
+              answerKey,
+              options,
+              keyMidi,
+              signature: `functional:${answerKey}:${keyMidi}`,
+            };
+          } else if (category === 'interval') {
+            const types = stageDef.types;
+            const answerKey = preferredKey && types.includes(preferredKey) ? preferredKey : pickRandom(types);
+            const meta = INTERVAL_META[answerKey];
+            // 入門は音域を短めに設定
+            let minMidi = stage === 0 ? 60 : 57;
+            let maxMidi = stage === 0 ? 67 : 72;
+            if (meta.semitones > 0) {
+              maxMidi = Math.min(maxMidi, 79 - meta.semitones);
+            } else {
+              minMidi = Math.max(minMidi, 52 - meta.semitones);
+            }
+            const startMidi = minMidi + Math.floor(Math.random() * Math.max(1, maxMidi - minMidi + 1));
+            q = {
+              id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              category,
+              stage,
+              isDiagnostic,
+              answerKey,
+              options: types,
+              startMidi,
+              signature: `interval:${answerKey}:${startMidi}`,
+            };
+          } else if (category === 'chord') {
+            const types = stageDef.types;
+            const answerKey = preferredKey && types.includes(preferredKey) ? preferredKey : pickRandom(types);
+            const bases = [57, 58, 60, 62, 63, 64, 65];
+            const baseMidi = pickRandom(bases);
+            q = {
+              id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              category,
+              stage,
+              isDiagnostic,
+              answerKey,
+              options: types,
+              baseMidi,
+              signature: `chord:${answerKey}:${baseMidi}`,
+            };
+          }
+
+          if (q && !runtime.lastQuestionSignatures.includes(q.signature)) {
+            runtime.lastQuestionSignatures.push(q.signature);
+            if (runtime.lastQuestionSignatures.length > 6) {
+              runtime.lastQuestionSignatures.shift();
+            }
+            return q;
+          }
+        }
+
+        // フォールバック
+        return {
+          id: `${Date.now()}_fb`,
+          category,
+          stage,
+          isDiagnostic,
+          answerKey: category === 'functional' ? 'do' : category === 'interval' ? 'M3_up' : 'major',
+          options: stageDef.options || stageDef.types,
+          keyMidi: 60,
+          startMidi: 60,
+          baseMidi: 60,
+          signature: 'fallback',
+        };
+      }
+
+      // セッション開始
+      function startSession(mode, category = 'functional', stage = 0, reason = '') {
+        stopAudio();
+        runtime.sessionMode = mode;
+        runtime.sessionCategory = category;
+        runtime.sessionStage = stage;
+        runtime.sessionReason = reason;
+        runtime.records = [];
+        runtime.currentIndex = 0;
+        runtime.questions = [];
+
+        if (mode === 'diagnostic') {
+          // 3カテゴリ各2問の計6問
+          const order = ['functional', 'functional', 'interval', 'interval', 'chord', 'chord'];
+          runtime.questions = order.map((cat) => generateQuestion(cat, 0, null, true));
+        } else {
+          const count = 5;
+          for (let i = 0; i < count; i++) {
+            // 復習キューから優先的に1問混ぜる
+            const revIdx = state.reviewQueue.findIndex((r) => r.category === category);
+            let preferredKey = null;
+            if (revIdx !== -1 && i === 0) {
+              preferredKey = state.reviewQueue[revIdx].answerKey;
+            }
+            runtime.questions.push(generateQuestion(category, stage, preferredKey, false));
+          }
+        }
+
+        resetQuestionRuntimeState();
+        runtime.view = 'session';
+        render();
+
+        // 開始操作後に自動再生（制限時はボタンで再試行可）
+        const firstQ = runtime.questions[0];
+        if (firstQ) {
+          runtime.playCount = 1;
+          playQuestionAudio(firstQ, '問題を再生中...');
+        }
+      }
+
+      function resetQuestionRuntimeState() {
+        runtime.firstAnswered = false;
+        runtime.userAnswerKey = null;
+        runtime.isCorrect = null;
+        runtime.playCount = 0;
+        runtime.hintUsed = false;
+        runtime.showHint = false;
+      }
+
+      function getOptionLabel(category, key) {
+        if (category === 'functional') return SOLFEGE_LABELS[key] || key;
+        if (category === 'interval') return INTERVAL_META[key]?.degree || key;
+        if (category === 'chord') return CHORD_META[key]?.name || key;
+        return key;
+      }
+
+      // 回答処理（初回回答のみ学習評価に使用）
+      function submitAnswer(key) {
+        const q = runtime.questions[runtime.currentIndex];
+        if (!q || runtime.firstAnswered) return;
+
+        runtime.firstAnswered = true;
+        runtime.userAnswerKey = key;
+        runtime.isCorrect = key === q.answerKey;
+
+        const record = {
+          category: q.category,
+          stage: q.stage,
+          answerKey: q.answerKey,
+          userAnswerKey: key,
+          isCorrectFirst: runtime.isCorrect,
+          playCount: Math.max(1, runtime.playCount),
+          hintUsed: runtime.hintUsed,
+          timestamp: Date.now(),
+          isDiagnostic: q.isDiagnostic,
+        };
+
+        runtime.records.push(record);
+        state.history.push(record);
+
+        // 誤答復習キュー更新
+        if (!runtime.isCorrect) {
+          const exists = state.reviewQueue.some((r) => r.category === q.category && r.answerKey === q.answerKey);
+          if (!exists) {
+            state.reviewQueue.push({ category: q.category, answerKey: q.answerKey });
+          }
+        } else {
+          state.reviewQueue = state.reviewQueue.filter(
+            (r) => !(r.category === q.category && r.answerKey === q.answerKey)
+          );
+        }
+
+        saveState();
+        render();
+      }
+
+      function nextQuestion() {
+        stopAudio();
+        if (runtime.currentIndex + 1 < runtime.questions.length) {
+          runtime.currentIndex += 1;
+          resetQuestionRuntimeState();
+          render();
+          const nextQ = runtime.questions[runtime.currentIndex];
+          runtime.playCount = 1;
+          playQuestionAudio(nextQ, '次の問題を再生中...');
+        } else {
+          finishSession();
+        }
+      }
+
+      function finishSession() {
+        state.sessionCount += 1;
+        let adjustments = [];
+
+        if (runtime.sessionMode === 'diagnostic') {
+          state.diagnosticCompleted = true;
+          // 診断結果（各カテゴリ2問）から暫定ステージを設定
+          ['functional', 'interval', 'chord'].forEach((catId) => {
+            const catRecs = runtime.records.filter((r) => r.category === catId);
+            const ok = catRecs.filter((r) => r.isCorrectFirst).length;
+            if (ok >= 2 && CATEGORIES[catId].stages.length > 1) {
+              state.stageByCategory[catId] = 1;
+            } else {
+              state.stageByCategory[catId] = 0;
+            }
+          });
+        } else {
+          // 通常練習後に難易度調整ルールを適用
+          const adj = applyDifficultyAdjustment(runtime.sessionCategory);
+          adjustments.push({ category: runtime.sessionCategory, ...adj });
+        }
+
+        saveState();
+        runtime.adjustments = adjustments;
+        runtime.view = 'result';
+        render();
+      }
+
+      // UI描画
+      function render() {
+        const root = document.getElementById('appRoot');
+        if (runtime.view === 'home') {
+          root.innerHTML = renderHomeView();
+          bindHomeEvents();
+        } else if (runtime.view === 'session') {
+          root.innerHTML = renderSessionView();
+          bindSessionEvents();
+        } else if (runtime.view === 'result') {
+          root.innerHTML = renderResultView();
+          bindResultEvents();
+        }
+        updateAudioStatusUI();
+      }
+
+      function renderHomeView() {
+        const rec = computeRecommendation();
+        const recCat = CATEGORIES[rec.category];
+        const recStage = recCat.stages[rec.stage] || recCat.stages[0];
+        const hasAnyHistory = state.history.length > 0;
+        const showDiagBadge = !hasAnyHistory && !state.diagnosticCompleted && !state.diagnosticSkipped;
+
+        const catCards = ['functional', 'interval', 'chord'].map((catId) => {
+          const def = CATEGORIES[catId];
+          const stageIdx = state.stageByCategory[catId] ?? 0;
+          const stageDef = def.stages[stageIdx] || def.stages[0];
+          const evalRes = evaluateStageHistory(catId, stageIdx);
+          const allCatRecs = state.history.filter((h) => h.category === catId);
+          const lastRec = allCatRecs[allCatRecs.length - 1];
+
+          const statusBadge =
+            evalRes.status === '未測定'
+              ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">未測定</span>'
+              : evalRes.status === '暫定'
+              ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">暫定</span>'
+              : '<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-800 border border-teal-200">測定中</span>';
+
+          const accText = evalRes.accuracy !== null ? `正答率 ${evalRes.accuracy}%（${evalRes.correctCount}/${evalRes.total}問）` : '履歴なし';
+          const lastDateText = lastRec
+            ? `最終: ${new Date(lastRec.timestamp).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' })}`
+            : '未実施';
+
+          return `
+            <div class="card-surface p-5 flex flex-col justify-between gap-4">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-base font-bold text-navy">${def.name}</h3>
+                  ${statusBadge}
+                </div>
+                <p class="text-xs text-slate-600">${def.shortDesc}</p>
+                <div class="pt-1 text-xs font-medium text-teal-800 bg-teal-50/70 px-3 py-1.5 rounded-lg inline-block">
+                  現在: ${stageDef.label}
+                </div>
+                <div class="text-xs text-slate-600 space-y-0.5 pt-1">
+                  <div>${accText}</div>
+                  <div>${lastDateText}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-start-cat="${catId}"
+                class="w-full py-2.5 px-4 rounded-xl border border-slate-300 text-navy font-semibold text-sm hover:bg-slate-50 transition-colors"
+              >
+                ${def.name}を練習（5問）
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <!-- 最も目立つカード: 今あなたにおすすめ -->
+          <section class="card-surface p-6 sm:p-8 border-2 border-teal-600/25 relative overflow-hidden">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-600 text-white">今あなたにおすすめ</span>
+              ${showDiagBadge ? '<span class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900">まずはミニ診断がおすすめ</span>' : ''}
+            </div>
+
+            <h1 class="text-2xl sm:text-3xl font-bold text-navy tracking-tight">
+              ${recCat.name}・${recStage.label.split('（')[0]}
+            </h1>
+            <div class="mt-2 flex flex-wrap items-center gap-3 text-sm font-medium text-slate-700">
+              <span>5問・約3分</span>
+              <span class="text-slate-300" aria-hidden="true">|</span>
+              <span>段階: ${recStage.label}</span>
+            </div>
+
+            <p class="mt-4 text-sm sm:text-base text-slate-700 bg-slate-50 border border-slate-200/80 rounded-xl p-4 leading-relaxed">
+              <span class="font-semibold text-navy">おすすめの理由：</span>${rec.reason}
+            </p>
+
+            <div class="mt-6 flex flex-col sm:flex-row gap-3">
+              <button
+                id="startRecommendedBtn"
+                type="button"
+                class="btn-primary flex-1 py-4 px-6 rounded-xl text-base font-bold shadow-sm flex items-center justify-center gap-2"
+              >
+                <span>おすすめ練習を開始する</span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button
+                id="startDiagnosticBtn"
+                type="button"
+                class="py-4 px-5 rounded-xl border border-teal-700 text-teal-800 bg-teal-50/70 hover:bg-teal-100/70 text-sm sm:text-base font-semibold transition-colors"
+              >
+                ${state.diagnosticCompleted ? 'ミニ診断を再受験（6問）' : 'まずはミニ診断（6問）'}
+              </button>
+            </div>
+          </section>
+
+          <!-- カテゴリ別習熟状況・練習履歴 -->
+          <section class="space-y-3">
+            <div class="flex items-baseline justify-between">
+              <h2 class="text-lg font-bold text-navy">カテゴリ別の習熟状況と練習履歴</h2>
+              <span class="text-xs text-slate-500">端末内保存</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              ${catCards}
+            </div>
+          </section>
+
+          <!-- 難易度ルール説明（仮設定の明記） -->
+          <section class="card-surface p-5 text-xs text-slate-600 space-y-1.5">
+            <h3 class="font-bold text-navy text-sm">難易度調整ルール（仮設定・説明可能）</h3>
+            <p>・昇級: その段階で直近10問以上あり、10問中8問以上かつ直近5問中4問以上正解で1段階アップ。</p>
+            <p>・降格: 直近5問中2問以下正解で1段階ダウン。それ以外は維持します。</p>
+            <p class="text-slate-500">※ これらの閾値は製品の仮設定であり、科学的効果を保証するものではありません。</p>
+          </section>
+        `;
+      }
+
+      function bindHomeEvents() {
+        const rec = computeRecommendation();
+        document.getElementById('startRecommendedBtn')?.addEventListener('click', () => {
+          startSession('practice', rec.category, rec.stage, rec.reason);
+        });
+        document.getElementById('startDiagnosticBtn')?.addEventListener('click', () => {
+          startSession('diagnostic', 'functional', 0, '3カテゴリ各2問（計6問）の暫定診断です。');
+        });
+        document.querySelectorAll('[data-start-cat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cat = btn.getAttribute('data-start-cat');
+            const stage = state.stageByCategory[cat] ?? 0;
+            startSession('practice', cat, stage, 'カテゴリを選んで練習を開始しました。');
+          });
+        });
+      }
+
+      function renderSessionView() {
+        const q = runtime.questions[runtime.currentIndex];
+        const total = runtime.questions.length;
+        const catDef = CATEGORIES[q.category];
+        const stageDef = catDef.stages[Math.min(q.stage, catDef.stages.length - 1)];
+        const isDiag = runtime.sessionMode === 'diagnostic';
+        const progressPct = Math.round(((runtime.currentIndex + (runtime.firstAnswered ? 1 : 0)) / total) * 100);
+
+        const instructionText =
+          q.category === 'functional'
+            ? 'I–IV–V–I のあとに鳴る単音の「移動ド」を選んでください（絶対音名は不要です）。'
+            : q.category === 'interval'
+            ? '2音の音程を聴いて、近いものを選んでください。'
+            : '同時に鳴る和音の響きを選んでください。';
+
+        const hintText =
+          q.category === 'functional'
+            ? `ヒント: 調性感を頼りに、主音（ド）との距離を思い浮かべてみましょう。`
+            : q.category === 'interval'
+            ? `ヒント: ${INTERVAL_META[q.answerKey].realHint}（基準音 ${midiToRealName(q.startMidi)} から）`
+            : `ヒント: ${CHORD_META[q.answerKey].noteLabel}`;
+
+        const optionButtons = q.options.map((optKey) => {
+          const label = getOptionLabel(q.category, optKey);
+          let styleClass = 'bg-white border-slate-300 text-navy hover:border-teal-600 hover:bg-teal-50/40';
+          let iconHtml = '';
+
+          if (runtime.firstAnswered) {
+            if (optKey === q.answerKey) {
+              styleClass = 'bg-emerald-50 border-emerald-600 text-emerald-950 ring-2 ring-emerald-500/30';
+              iconHtml = '<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white">✓ 正解</span>';
+            } else if (optKey === runtime.userAnswerKey && !runtime.isCorrect) {
+              styleClass = 'bg-rose-50 border-rose-500 text-rose-950';
+              iconHtml = '<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white">✕ 選択</span>';
+            } else {
+              styleClass = 'bg-slate-50 border-slate-200 text-slate-400';
+            }
+          }
+
+          return `
+            <button
+              type="button"
+              data-answer-key="${optKey}"
+              ${runtime.firstAnswered ? 'disabled' : ''}
+              class="min-h-[64px] px-4 py-3.5 rounded-2xl border-2 font-bold text-base sm:text-lg transition-all flex items-center justify-center ${styleClass}"
+            >
+              <span>${label}</span>
+              ${iconHtml}
+            </button>
+          `;
+        }).join('');
+
+        let feedbackHtml = '';
+        if (runtime.firstAnswered) {
+          const correctLabel = getOptionLabel(q.category, q.answerKey);
+          const userLabel = getOptionLabel(q.category, runtime.userAnswerKey);
+
+          let detailLine = '';
+          if (q.category === 'functional') {
+            detailLine = `移動ド: ${correctLabel}（度数・機能聴音。実音名の暗記は不要です）`;
+          } else if (q.category === 'interval') {
+            const meta = INTERVAL_META[q.answerKey];
+            const endMidi = q.startMidi + meta.semitones;
+            detailLine = `度数: ${meta.degree} ／ 参考実音: ${midiToRealName(q.startMidi)} → ${midiToRealName(endMidi)}`;
+          } else {
+            const meta = CHORD_META[q.answerKey];
+            detailLine = `構成: ${meta.name}（${meta.noteLabel}）`;
+          }
+
+          feedbackHtml = `
+            <div class="mt-6 rounded-2xl border p-5 space-y-4 ${runtime.isCorrect ? 'bg-emerald-50/70 border-emerald-300' : 'bg-rose-50/70 border-rose-300'}">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="inline-flex items-center justify-center w-8 h-8 rounded-full font-bold text-white ${runtime.isCorrect ? 'bg-emerald-600' : 'bg-rose-600'}" aria-hidden="true">
+                    ${runtime.isCorrect ? '✓' : '✕'}
+                  </span>
+                  <div>
+                    <p class="font-bold text-lg ${runtime.isCorrect ? 'text-emerald-950' : 'text-rose-950'}">
+                      ${runtime.isCorrect ? '正解！' : '惜しい、不正解'}
+                    </p>
+                    <p class="text-xs text-slate-700">
+                      あなたの回答: <strong>${userLabel}</strong> ／ 正解: <strong>${correctLabel}</strong>
+                    </p>
+                  </div>
+                </div>
+                <span class="text-xs text-slate-600 bg-white/80 px-2.5 py-1 rounded-lg border border-slate-200">
+                  再生 ${runtime.playCount}回・ヒント${runtime.hintUsed ? 'あり' : 'なし'}
+                </span>
+              </div>
+
+              <p class="text-sm text-slate-800">${detailLine}</p>
+
+              <!-- 誤答後の比較再生・再試聴 -->
+              <div class="flex flex-wrap gap-2.5">
+                <button id="replayFullBtn" type="button" class="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-navy text-sm font-semibold hover:bg-slate-50">
+                  ↻ 問題音を再試聴
+                </button>
+                <button id="playCorrectBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">
+                  ♪ 正解の音を聴く
+                </button>
+                ${!runtime.isCorrect ? `
+                  <button id="playUserBtn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700">
+                    ♪ 自分の回答の音を聴く
+                  </button>
+                ` : ''}
+              </div>
+
+              <button id="nextQuestionBtn" type="button" class="btn-primary w-full py-4 rounded-xl text-base font-bold">
+                ${runtime.currentIndex + 1 < total ? '次の問題へ →' : '結果を見る →'}
+              </button>
+            </div>
+          `;
+        }
+
+        return `
+          <section class="card-surface p-6 sm:p-7 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                  ${isDiag ? '初回ミニ診断（暫定判定）' : `${catDef.name}・${stageDef.label}`}
+                </span>
+                ${isDiag ? '<button id="skipDiagBtn" type="button" class="text-xs text-slate-500 underline hover:text-navy">診断をスキップ</button>' : ''}
+              </div>
+              <span class="text-sm font-bold text-navy">第 ${runtime.currentIndex + 1} / ${total} 問</span>
+            </div>
+
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-teal-600 transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+
+            <p class="text-sm text-slate-700">${instructionText}</p>
+
+            <!-- 再生コントロール -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <div class="relative flex items-center justify-center w-11 h-11 rounded-full bg-teal-600 text-white font-bold">
+                  <span id="audioPulse" class="hidden absolute inset-0 rounded-full bg-teal-500 pulse-ring"></span>
+                  <span class="relative">♪</span>
+                </div>
+                <div>
+                  <div id="audioStatusText" class="text-sm font-bold text-navy">待機中</div>
+                  <div class="text-xs text-slate-500">再生回数: ${runtime.playCount}回（初回回答のみ評価）</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="playMainBtn" type="button" class="btn-primary px-4 py-2.5 rounded-xl text-sm font-bold">
+                  ${runtime.playCount === 0 ? '音を再生' : '再試聴'}
+                </button>
+                <button id="stopAudioBtn" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-100">
+                  停止
+                </button>
+                <button id="toggleHintBtn" type="button" class="px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-sm font-semibold hover:bg-amber-100">
+                  ヒント
+                </button>
+              </div>
+            </div>
+
+            ${runtime.showHint ? `
+              <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-950">
+                ${hintText}
+              </div>
+            ` : ''}
+
+            <!-- 大きな回答ボタン群 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              ${optionButtons}
+            </div>
+
+            ${feedbackHtml}
+          </section>
+        `;
+      }
+
+      function bindSessionEvents() {
+        const q = runtime.questions[runtime.currentIndex];
+
+        document.getElementById('skipDiagBtn')?.addEventListener('click', () => {
+          stopAudio();
+          state.diagnosticSkipped = true;
+          saveState();
+          runtime.view = 'home';
+          render();
+          showToast('ミニ診断をスキップしました。いつでも再受験できます。');
+        });
+
+        document.getElementById('playMainBtn')?.addEventListener('click', () => {
+          runtime.playCount += 1;
+          playQuestionAudio(q, runtime.firstAnswered ? '再試聴中...' : '問題を再生中...');
+          updateAudioStatusUI();
+        });
+
+        document.getElementById('stopAudioBtn')?.addEventListener('click', () => {
+          stopAudio();
+        });
+
+        document.getElementById('toggleHintBtn')?.addEventListener('click', () => {
+          runtime.showHint = !runtime.showHint;
+          if (runtime.showHint) runtime.hintUsed = true;
+          render();
+        });
+
+        document.querySelectorAll('[data-answer-key]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-answer-key');
+            submitAnswer(key);
+          });
+        });
+
+        document.getElementById('replayFullBtn')?.addEventListener('click', () => {
+          runtime.playCount += 1;
+          playQuestionAudio(q, '問題音を再試聴中...');
+        });
+
+        document.getElementById('playCorrectBtn')?.addEventListener('click', () => {
+          playAnswerComparison(q, q.answerKey, `正解（${getOptionLabel(q.category, q.answerKey)}）を再生中...`);
+        });
+
+        document.getElementById('playUserBtn')?.addEventListener('click', () => {
+          playAnswerComparison(q, runtime.userAnswerKey, `自分の回答（${getOptionLabel(q.category, runtime.userAnswerKey)}）を再生中...`);
+        });
+
+        document.getElementById('nextQuestionBtn')?.addEventListener('click', () => {
+          nextQuestion();
+        });
+      }
+
+      function renderResultView() {
+        const total = runtime.records.length;
+        const correct = runtime.records.filter((r) => r.isCorrectFirst).length;
+        const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+        const isDiag = runtime.sessionMode === 'diagnostic';
+        const nextRec = computeRecommendation();
+        const nextCat = CATEGORIES[nextRec.category];
+        const nextStage = nextCat.stages[nextRec.stage] || nextCat.stages[0];
+
+        const adjBanner = (runtime.adjustments || []).map((a) => {
+          const catName = CATEGORIES[a.category].name;
+          if (a.changed && a.direction === 'up') {
+            return `<div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-sm text-teal-950 font-medium">▲ ${catName}の段階が1つ上がりました。${a.reason}</div>`;
+          }
+          if (a.changed && a.direction === 'down') {
+            return `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-950 font-medium">▼ ${catName}の段階を1つ下げて復習します。${a.reason}</div>`;
+          }
+          return `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">${catName}: ${a.reason}</div>`;
+        }).join('');
+
+        const rows = runtime.records.map((r, idx) => {
+          const catName = CATEGORIES[r.category].name;
+          const ans = getOptionLabel(r.category, r.answerKey);
+          const usr = getOptionLabel(r.category, r.userAnswerKey);
+          return `
+            <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-sm">
+              <div class="flex items-center gap-2.5">
+                <span class="font-bold ${r.isCorrectFirst ? 'text-emerald-700' : 'text-rose-700'}">${r.isCorrectFirst ? '✓ 正解' : '✕ 誤答'}</span>
+                <span class="text-slate-600 text-xs">第${idx + 1}問（${catName}）</span>
+                <span class="font-semibold text-navy">正解: ${ans}</span>
+                ${!r.isCorrectFirst ? `<span class="text-xs text-rose-700">（回答: ${usr}）</span>` : ''}
+              </div>
+              <span class="text-xs text-slate-500">再生${r.playCount}回${r.hintUsed ? '・ヒント' : ''}</span>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <section class="card-surface p-6 sm:p-8 space-y-6">
+            <div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                ${isDiag ? 'ミニ診断結果（暫定判定）' : '練習結果'}
+              </span>
+              <h1 class="text-2xl sm:text-3xl font-bold text-navy mt-3">
+                ${correct} / ${total} 問正解（${pct}%）
+              </h1>
+              ${isDiag ? '<p class="text-xs text-slate-600 mt-1">※ 6問による暫定判定です。練習を重ねることで段階が調整されます。</p>' : ''}
+            </div>
+
+            ${adjBanner}
+
+            <div class="space-y-2">
+              <h2 class="text-sm font-bold text-navy">問題ごとの記録（初回回答評価）</h2>
+              <div class="space-y-2">${rows}</div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-teal-50/70 border border-teal-200 space-y-2">
+              <div class="text-xs font-bold text-teal-800">次のおすすめ</div>
+              <div class="text-lg font-bold text-navy">${nextCat.name}・${nextStage.label}</div>
+              <p class="text-xs sm:text-sm text-slate-700">${nextRec.reason}</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+              <button id="nextRecommendedBtn" type="button" class="btn-primary flex-1 py-4 px-6 rounded-xl text-base font-bold">
+                次のおすすめを開始（5問） →
+              </button>
+              <button id="backHomeBtn" type="button" class="py-4 px-5 rounded-xl border border-slate-300 bg-white text-navy text-base font-semibold hover:bg-slate-50">
+                ホームへ戻る
+              </button>
+            </div>
+          </section>
+        `;
+      }
+
+      function bindResultEvents() {
+        const nextRec = computeRecommendation();
+        document.getElementById('nextRecommendedBtn')?.addEventListener('click', () => {
+          startSession('practice', nextRec.category, nextRec.stage, nextRec.reason);
+        });
+        document.getElementById('backHomeBtn')?.addEventListener('click', () => {
+          runtime.view = 'home';
+          render();
+        });
+      }
+
+      function updateAudioStatusUI() {
+        const statusEl = document.getElementById('audioStatusText');
+        const pulseEl = document.getElementById('audioPulse');
+        if (statusEl) {
+          statusEl.textContent = runtime.isPlaying ? (runtime.playingLabel || '再生中...') : '待機中';
+        }
+        if (pulseEl) {
+          pulseEl.classList.toggle('hidden', !runtime.isPlaying);
+        }
+      }
+
+      function showToast(message) {
+        const el = document.getElementById('toastBanner');
+        if (!el) return;
+        el.textContent = message;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 2800);
+      }
+
+      // グローバルナビ・設定モーダル制御
+      function initGlobalControls() {
+        document.getElementById('brandHomeBtn').addEventListener('click', () => {
+          stopAudio();
+          runtime.view = 'home';
+          render();
+        });
+        document.getElementById('navHomeBtn').addEventListener('click', () => {
+          stopAudio();
+          runtime.view = 'home';
+          render();
+        });
+
+        const modal = document.getElementById('settingsModal');
+        const slider = document.getElementById('volumeSlider');
+        const volLabel = document.getElementById('volumeLabel');
+        const confirmBox = document.getElementById('resetConfirmBox');
+
+        document.getElementById('openSettingsBtn').addEventListener('click', () => {
+          slider.value = state.volume;
+          volLabel.textContent = `${state.volume}%`;
+          confirmBox.classList.add('hidden');
+          modal.classList.remove('hidden');
+        });
+
+        document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+          modal.classList.add('hidden');
+        });
+
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) modal.classList.add('hidden');
+        });
+
+        slider.addEventListener('input', () => {
+          const val = Number(slider.value);
+          state.volume = val;
+          volLabel.textContent = `${val}%`;
+          if (runtime.masterGain && runtime.audioCtx) {
+            const safeVol = (val / 100) * 0.28;
+            runtime.masterGain.gain.setTargetAtTime(safeVol, runtime.audioCtx.currentTime, 0.02);
+          }
+          saveState();
+        });
+
+        document.getElementById('requestResetBtn').addEventListener('click', () => {
+          confirmBox.classList.remove('hidden');
+        });
+
+        document.getElementById('cancelResetBtn').addEventListener('click', () => {
+          confirmBox.classList.add('hidden');
+        });
+
+        document.getElementById('confirmResetBtn').addEventListener('click', () => {
+          stopAudio();
+          state = createDefaultState();
+          saveState();
+          confirmBox.classList.add('hidden');
+          modal.classList.add('hidden');
+          runtime.view = 'home';
+          render();
+          showToast('学習履歴をリセットしました。');
+        });
+      }
+
+      initGlobalControls();
+      render();
+    })();
+  </script>
+</body>
+</html>
